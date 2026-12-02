@@ -4,6 +4,12 @@ Shows what Apple Music is playing on a QMK keyboard's OLED. When a new track sta
 title sweeps down the whole left screen, then settles into a small ticker above the layer
 number. Pause, stop or quit Music and the screen goes back to the WPM graph.
 
+<p align="center"><img src="docs/preview.gif" width="176" alt="The keyboard's left OLED: 夜に駆ける — YOASOBI sweeps down the screen, then scrolls as a small ticker above the layer number"></p>
+
+<p align="center"><sub>The left OLED (128x32, mounted upright) playing 夜に駆ける — YOASOBI. The helper draws the
+title; how it's shown is up to the keyboard's firmware. This is the <code>randolf</code> keymap's
+layout, rendered from its firmware code.</sub></p>
+
 It's a small command-line program for macOS (about 130 KB). It runs in the background, starts
 at login and uses no network.
 
