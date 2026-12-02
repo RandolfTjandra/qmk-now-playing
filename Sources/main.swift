@@ -51,7 +51,7 @@ if args.count > 1 && args[1] == "ping" {
 
 if args.count > 1 && (args[1] == "send" || args[1] == "clear") {
     // qmk-now-playing send "text": shows text on the keyboard (card, then ticker).
-    // qmk-now-playing clear: back to the WPM graph.
+    // qmk-now-playing clear: takes the title off the keyboard.
     let kb = Keyboard()
     guard kb.waitForDevice(timeout: 2) else { print("keyboard not found"); exit(1) }
     let msgs = args[1] == "clear" ? [[Proto.clear]] : Proto.track(args.count > 2 ? args[2] : "now playing")
@@ -59,7 +59,7 @@ if args.count > 1 && (args[1] == "send" || args[1] == "clear") {
     guard kb.deliver(msgs) else { print("the keyboard didn't accept it (is the now-playing firmware flashed?)"); exit(1) }
     print(String(format: "sent %d messages in %.0f ms", msgs.count, Date().timeIntervalSince(t0) * 1000))
     if args[1] == "send" {
-        // Keep the heartbeat going for a while, or the keyboard drops back to WPM after 10 s.
+        // Keep the heartbeat going for a while, or the keyboard drops it after 10 s.
         let secs = Int(value("--hold") ?? "") ?? 60
         print("holding for \(secs) s (Ctrl-C to stop)")
         for _ in 0..<(secs / 3) {

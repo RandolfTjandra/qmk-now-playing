@@ -1,4 +1,4 @@
-// The messages the keyboard firmware understands (now_playing.h in the qmk_firmware keymap).
+// The messages the keyboard firmware understands (see "Keyboard firmware" in README.md).
 import Foundation
 
 enum Proto {

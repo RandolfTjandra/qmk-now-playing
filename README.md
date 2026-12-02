@@ -1,33 +1,31 @@
 # qmk-now-playing
 
-Shows what Apple Music is playing on a QMK keyboard's OLED. When a new track starts, its
-title sweeps down the whole left screen, then settles into a small ticker above the layer
-number. Pause, stop or quit Music and the screen goes back to the WPM graph.
+Shows what Apple Music is playing on a QMK keyboard's OLED. The helper follows Music, draws
+"title — artist" as pixels (any font, Japanese included) and sends them to the keyboard over
+USB. Pause, stop or quit Music and the keyboard goes back to its usual screen.
 
 <p align="center"><img src="docs/preview.gif" width="176" alt="The keyboard's left OLED: 夜に駆ける — YOASOBI sweeps down the screen, then scrolls as a small ticker above the layer number"></p>
 
-<p align="center"><sub>The left OLED (128x32, mounted upright) playing 夜に駆ける — YOASOBI. The helper draws the
-title; how it's shown is up to the keyboard's firmware. This is the <code>randolf</code> keymap's
-layout, rendered from its firmware code.</sub></p>
+<p align="center"><sub>A 128x32 OLED, mounted upright, playing 夜に駆ける — YOASOBI: the title sweeps the screen,
+then scrolls as a ticker. How it's shown is up to the keyboard's firmware.</sub></p>
 
 It's a small command-line program for macOS (about 130 KB). It runs in the background, starts
 at login and uses no network.
 
-Built for a Boardsource Unicorne running the `randolf` keymap in
-`~/Dev/qmk_firmware/keyboards/boardsource/unicorne/keymaps/randolf`. The keyboard side lives
-there (`now_playing.c` / `now_playing.h`).
+Tested with a Boardsource Unicorne (RP2040, split, 128x32 OLEDs).
 
 ## Requirements
 
 - macOS with Apple's Swift compiler. Run `swiftc --version` to check. If it's missing, run
   `xcode-select --install`.
 - Apple Music (the Music app).
-- The keyboard flashed with a build that has `RAW_ENABLE = yes` and `now_playing.c`. The
-  `randolf` keymap has both (2026-12-02 and later).
+- A QMK keyboard with an OLED, running firmware that understands the messages below (see
+  [Keyboard firmware](#keyboard-firmware)).
 
 ## Install
 
-    cd ~/Dev/qmk-now-playing
+    git clone https://github.com/RandolfTjandra/qmk-now-playing.git
+    cd qmk-now-playing
     make install
 
 This builds the program and copies it to `~/.local/bin/qmk-now-playing`. It also adds a
@@ -73,7 +71,7 @@ both talk to the keyboard.
     qmk-now-playing run               # what the login item runs: follow Music (Ctrl-C to stop)
     qmk-now-playing ping              # is the keyboard there and running the right firmware?
     qmk-now-playing send "some text"  # show any text (holds it 60 s; --hold 10 for less)
-    qmk-now-playing clear             # back to the WPM graph
+    qmk-now-playing clear             # take the title off the keyboard
     qmk-now-playing render "text" --height 16 --out strip.png   # see the pixels it would send
 
 Inside this folder, after `make`, the program is `./build/qmk-now-playing`.
@@ -91,16 +89,12 @@ Inside this folder, after `make`, the program is `./build/qmk-now-playing`.
   Titles longer than about 1,000 px are cut off.
 - **Sending:** over QMK's Raw HID (USB usage page 0xFF60), which needs no driver or
   permission. Messages are 32 bytes, and the keyboard answers each one. A track is 40–90
-  messages, about 0.1–0.25 s. The protocol is documented in the keymap's `now_playing.h`.
+  messages, about 0.1–0.25 s. See [Keyboard firmware](#keyboard-firmware).
 - **Heartbeat:** while something's playing, the helper pings every 3 s. If the pings stop
   for 10 s (helper quit, or the keyboard is plugged into another computer), the keyboard goes
-  back to the WPM graph by itself.
+  back to its usual screen by itself.
 - **Reconnects:** if the keyboard is unplugged, restarted or reflashed, the helper finds it
   again within a few seconds and resends the current track.
-
-On the keyboard, the sweep plays once per new track and isn't cut short by layer changes.
-The ticker holds still after 30 s without typing, so the OLED can time out, and a track that
-starts while you're away waits for your next keypress.
 
 ## Troubleshooting
 
@@ -108,18 +102,38 @@ starts while you're away waits for your next keypress.
 |---|---|
 | `make status` says not installed | `make install` |
 | Log says `keyboard not found` / no `keyboard connected` line | `qmk-now-playing ping`. If the keyboard isn't found, flash a build with `RAW_ENABLE = yes`. |
-| `keyboard didn't accept the update` repeating | The firmware is older than the helper (ping works, but the now-playing messages aren't known). Flash the current keymap. |
+| `keyboard didn't accept the update` repeating | The keyboard answers pings but not the other messages: its firmware doesn't implement the full protocol yet. |
 | Nothing until the next song after logging in | The Music permission was refused. Allow it under Privacy & Security > Automation, then `make install`. |
-| Title shows, then the WPM graph comes back after ~10 s | The helper stopped. Check `make logs`. |
+| Title shows, then disappears after ~10 s | The helper stopped. Check `make logs`. |
 | Two programs fighting (flickering titles) | One copy running by hand plus the installed one. Stop the one in the terminal. |
 
-## Another keyboard
+## Keyboard firmware
 
-The keyboard is matched by USB vendor/product ID (`0x4273` / `0x7563`) in
-`Sources/HID.swift`. For another QMK board, change those IDs, then copy `now_playing.c` /
-`now_playing.h` into its keymap and add `RAW_ENABLE = yes` and the `np_draw()` call (see
-`oled_user.c` in the `randolf` keymap). The drawing code assumes a 128x32 OLED mounted
-sideways.
+The keyboard needs QMK's Raw HID (`RAW_ENABLE = yes` in `rules.mk`) and a
+`raw_hid_receive()` that understands these messages. Every message is 32 bytes, byte 0 is
+the command, and the keyboard answers each one with 32 bytes.
+
+| Byte 0 | Message | Rest of the message | Answer |
+|---|---|---|---|
+| `0x01` | ping / heartbeat | nothing | `01 'N' 'P' <protocol = 1> <uptime ms, 4 bytes LE>` |
+| `0x02` | begin a strip | `<kind> <width, 2 bytes LE> <height>`; kind 0 = big (23 px), 1 = small (16 px) | `02 <status>` |
+| `0x03` | strip data | `<kind> <byte offset, 2 bytes LE> <n> <n bytes, n ≤ 27>` | `03 <status>` |
+| `0x04` | show | nothing: both strips are in, show the new track | `04 <status>` |
+| `0x05` | clear | nothing: paused or stopped | `05 <status>` |
+
+Status 0 = ok, anything else = refused. Strips are 1-bit, sent column by column: each column
+is `ceil(height / 8)` bytes and bit `y` is pixel row `y`, top row first. A strip is at most
+3,072 bytes. Any message counts as a heartbeat: if none arrives for 10 s, the keyboard should
+go back to its usual screen.
+
+What the keyboard does with the strips is up to its firmware. The preview above sweeps the
+big strip across the whole screen once (turned 180°), then scrolls the small one in a ticker,
+holds still after 30 s without typing so the OLED can time out, and lets the sweep finish
+even if you change layers.
+
+The keyboard is found by USB vendor/product ID (`0x4273` / `0x7563`, the Unicorne) plus QMK's
+Raw HID usage page (`0xFF60`). For another board, change the IDs at the top of
+`Sources/HID.swift`.
 
 ## Files
 

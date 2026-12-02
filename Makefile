@@ -17,15 +17,7 @@ build/$(NAME): $(wildcard Sources/*.swift)
 	swiftc -O Sources/*.swift -o $@
 
 .PHONY: install uninstall status logs clean
-# Earlier name (2026-12-02): install removes it so the two don't both talk to the keyboard.
-OLD_LABEL := local.now-playing-helper
-OLD_BIN   := $(BIN_DIR)/now-playing-helper
-OLD_AGENT := $(HOME)/Library/LaunchAgents/$(OLD_LABEL).plist
-
 install: build/$(NAME)
-	@launchctl bootout $(DOMAIN)/$(OLD_LABEL) 2>/dev/null || true
-	@rm -f $(OLD_AGENT) $(OLD_BIN)
-	@pkill -f "now-playing-helper run" 2>/dev/null || true
 	@pkill -f "$(NAME) run" 2>/dev/null || true
 	@launchctl bootout $(DOMAIN)/$(LABEL) 2>/dev/null || true
 	mkdir -p $(BIN_DIR) $(dir $(AGENT)) $(dir $(LOG))
